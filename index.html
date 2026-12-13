@@ -162,16 +162,20 @@ function home(){
  <div class="card"><b>회원가입</b><p class="mut">가입 후 관리자 승인이 되면 로그인할 수 있어요.</p><div class="row"><input id="si" placeholder="아이디"><input id="sn" placeholder="이름"></div><div class="row"><input id="sp" type="password" placeholder="비밀번호"><input id="sc" type="password" placeholder="공통 비밀번호"></div><button class="g" data-a="signup">가입 신청</button></div>
  <p class="mut" style="text-align:center;margin:28px 0 0">© 강릉지구 패스파인더</p>`;
 }
-function showShare(blob,file){
- const url=URL.createObjectURL(blob),o=document.createElement('div');
+function showShare(blobs,files){
+ const urls=blobs.map(b=>URL.createObjectURL(b)),o=document.createElement('div');
  o.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.7);overflow:auto;padding:16px';
- const can=!!(navigator.canShare&&navigator.canShare({files:[file]}));
- o.innerHTML='<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;text-align:center"><div class="row" style="justify-content:center">'+(can?'<button id="shb">📤 공유하기</button>':'')+'<button id="shd">💾 이미지 저장</button><button class="g" id="shc">닫기</button></div><p class="mut">이미지를 길게 눌러 저장하거나 공유할 수도 있어요.</p><img alt="달란트 현황" style="width:100%;border:1px solid #e5e8eb;border-radius:8px"></div>';
- o.querySelector('img').src=url;
- const close=()=>{URL.revokeObjectURL(url);o.remove()};
+ const can=!!(navigator.canShare&&navigator.canShare({files}));
+ o.innerHTML='<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:14px;text-align:center"><div class="row" style="justify-content:center">'+(can?'<button id="shb">📤 공유하기</button>':'')+'<button class="g" id="shc">닫기</button></div><p class="mut">이미지를 길게 눌러 저장하거나 공유할 수도 있어요.</p><div id="shl"></div></div>';
+ const l=o.querySelector('#shl');
+ urls.forEach((u,i)=>{const w=document.createElement('div');w.style.marginTop='10px';
+  const im=document.createElement('img');im.alt='달란트 현황';im.src=u;im.style.cssText='width:100%;border:1px solid #e5e8eb;border-radius:8px';
+  const b=document.createElement('button');b.className='g';b.textContent='💾 '+(urls.length>1?(i+1)+'/'+urls.length+'쪽 ':'')+'이미지 저장';
+  b.onclick=()=>{const a=document.createElement('a');a.href=u;a.download=files[i].name;document.body.appendChild(a);a.click();a.remove()};
+  w.append(im,b);l.append(w)});
+ const close=()=>{urls.forEach(u=>URL.revokeObjectURL(u));o.remove()};
  o.querySelector('#shc').onclick=close;
- o.querySelector('#shd').onclick=()=>{const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove()};
- if(can)o.querySelector('#shb').onclick=async()=>{try{await navigator.share({files:[file],title:'강릉지구 패스파인더 달란트 현황'})}catch(x){}};
+ if(can)o.querySelector('#shb').onclick=async()=>{try{await navigator.share({files,title:'강릉지구 패스파인더 달란트 현황'})}catch(x){}};
  document.body.appendChild(o);
 }
 async function shareImg(){
@@ -187,50 +191,65 @@ async function shareImg(){
   await Promise.all([...new Set(data.flatMap(d=>d.sk))].map(nm=>{const p=S.patches.find(x=>x.name===nm);if(!p||!p.img)return;return new Promise(r=>{const im=new Image();im.onload=()=>{imgs[nm]=im;r()};im.onerror=r;im.src=p.img})}));
   const FF='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
   try{await Promise.all([document.fonts.load('700 20px "Noto Sans KR"'),document.fonts.load('400 20px "Noto Sans KR"')])}catch(x){}
-  const W=1000,P=32,HEAD=150,TH=46,TOT=58,FOOT=60;
-  const cv=document.createElement('canvas'),cx=cv.getContext('2d');
-  const mw=(s,f)=>{cx.font=f;return cx.measureText(s).width};
-  const items=[];let yy=HEAD+TH;
-  data.forEach(d=>{const chips=[];let cy=0;
-   if(d.sk.length){let x=P+16,line=0;d.sk.forEach(nm=>{const w=(imgs[nm]?30:0)+mw(nm,'500 17px '+FF)+24;if(x+w>W-P-8&&x>P+16){x=P+16;line++}chips.push({nm,x,line,w});x+=w+8});cy=(line+1)*36+6}
-   const h=64+cy+10;items.push({d,top:yy,h,chips});yy+=h});
-  const H=yy+TOT+FOOT;
-  const sc=Math.min(2,Math.sqrt(12e6/(W*H)));
-  cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);cx.scale(sc,sc);cx.textBaseline='middle';
-  const rr=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
-  cx.fillStyle='#fff';cx.fillRect(0,0,W,H);
-  const g=cx.createLinearGradient(0,0,W,HEAD);g.addColorStop(0,'#3d8bff');g.addColorStop(1,'#1b5fd6');cx.fillStyle=g;cx.fillRect(0,0,W,HEAD);
-  const total=data.reduce((a,d)=>a+d.tot,0);
-  cx.fillStyle='#fff';cx.textAlign='left';
-  cx.font='800 40px '+FF;cx.fillText('강릉지구 패스파인더',P,50);
-  cx.font='700 26px '+FF;cx.fillText('달란트 · 이수기능 현황',P,94);
-  cx.font='400 19px '+FF;cx.fillText('기준일 '+date+'  ·  대원 '+data.length+'명  ·  총 누적 달란트 '+total,P,128);
-  const cols=['출석','기억절','설교노트','교과공부','잘했어요','누적'],x0=388,cw=(W-P-x0)/6,cc=i=>x0+cw*i+cw/2;
-  cx.fillStyle='#eef4ff';cx.fillRect(0,HEAD,W,TH);
-  cx.fillStyle='#3a4a66';cx.font='700 19px '+FF;cx.textAlign='left';cx.fillText('대원',P+16,HEAD+TH/2);
-  cx.textAlign='center';cols.forEach((c,i)=>cx.fillText(c,cc(i),HEAD+TH/2));
-  items.forEach(({d,top,h,chips},ri)=>{
-   cx.fillStyle=ri%2?'#f7f9fc':'#fff';cx.fillRect(0,top,W,h);
-   cx.fillStyle='#e5e8eb';cx.fillRect(0,top+h-1,W,1);
-   cx.textAlign='left';cx.fillStyle='#191f28';cx.font='700 25px '+FF;cx.fillText(d.k.name,P+16,top+25);
-   cx.fillStyle='#6b7684';cx.font='400 16px '+FF;cx.fillText(((d.k.church||'')+' '+(d.k.grade||'')).trim(),P+16,top+50);
-   cx.textAlign='center';cx.font='500 25px '+FF;
-   [d.a,d.v,d.n,d.s,d.g].forEach((n,i)=>{cx.fillStyle=n?'#191f28':'#b0b8c1';cx.fillText(String(n),cc(i),top+34)});
-   cx.fillStyle='#3182f6';cx.font='800 28px '+FF;cx.fillText(String(d.tot),cc(5),top+34);
-   chips.forEach(c=>{const cy=top+64+c.line*36;
-    cx.fillStyle='#e8f1ff';rr(c.x,cy,c.w,30,15);cx.fill();
-    let tx=c.x+12;if(imgs[c.nm]){cx.save();rr(c.x+5,cy+4,22,22,11);cx.clip();cx.drawImage(imgs[c.nm],c.x+5,cy+4,22,22);cx.restore();tx=c.x+34}
-    cx.textAlign='left';cx.fillStyle='#1b5fd6';cx.font='500 17px '+FF;cx.fillText(c.nm,tx,cy+16)})});
-  const ty=yy;cx.fillStyle='#e8f1ff';cx.fillRect(0,ty,W,TOT);
-  cx.textAlign='left';cx.fillStyle='#191f28';cx.font='800 23px '+FF;cx.fillText('합계',P+16,ty+TOT/2);
-  cx.textAlign='center';['a','v','n','s','g','tot'].forEach((f,i)=>{cx.fillStyle=i===5?'#3182f6':'#191f28';cx.font=(i===5?'800 28px ':'700 24px ')+FF;cx.fillText(String(data.reduce((a,d)=>a+d[f],0)),cc(i),ty+TOT/2)});
-  cx.textAlign='center';cx.fillStyle='#8b95a1';cx.font='400 16px '+FF;cx.fillText('© 강릉지구 패스파인더',W/2,H-FOOT/2);
-  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
-  if(!blob)throw new Error('blob');
-  const file=new File([blob],'패스파인더_현황_'+date+'.png',{type:'image/png'});
+  /* A4 (210x297mm) = 1240x1754 */
+  const W=1240,H=1754,P=30,HEAD1=112,HEAD2=62,TH=40,TOT=50,FOOT=44,PER=5;
+  const CW=72,X0=W-P-CW*6,SK0=P+10+138,SKW=X0-12-SK0,CELL=SKW/PER,PH=32,PITCH=38;
+  const mc=document.createElement('canvas').getContext('2d');
+  const mw=(s,f)=>{mc.font=f;return mc.measureText(s).width};
+  const wrap=(s,w,f)=>{const L=[];let cur='';for(const ch of s){if(mw(cur+ch,f)>w&&cur){L.push(cur.trim());cur=ch===' '?'':ch}else cur+=ch}if(cur.trim())L.push(cur.trim());return L};
+  const fitPill=(nm,tw)=>{for(const z of [14,13,12,11]){const f='500 '+z+'px '+FF,L=wrap(nm,tw,f);if(L.length<=2&&!(L.length===2&&z>13))return{z,L}}
+   const z=11,f='500 11px '+FF;let L=wrap(nm,tw,f).slice(0,2);let t=L[L.length-1];while(t.length>1&&mw(t+'…',f)>tw)t=t.slice(0,-1);L[L.length-1]=t+'…';return{z,L}};
+  const items=data.map(d=>({d,h:Math.max(58,Math.ceil(d.sk.length/PER)*PITCH+14)}));
+  const cap=first=>H-(first?HEAD1:HEAD2)-TH-FOOT;
+  const pages=[];let cur=[],used=0;
+  items.forEach(it=>{if(used+it.h>cap(pages.length===0)&&cur.length){pages.push(cur);cur=[];used=0}cur.push(it);used+=it.h});
+  if(used+TOT>cap(pages.length===0)){pages.push(cur);cur=[]}
+  pages.push(cur);
+  const total=data.reduce((a,d)=>a+d.tot,0),sums=['a','v','n','s','g','tot'].map(f=>data.reduce((a,d)=>a+d[f],0));
+  const cols=['출석','기억절','설교노트','교과공부','잘했어요','누적'],cc=i=>X0+CW*i+CW/2;
+  const blobs=[],sc=1.5;
+  for(let pi=0;pi<pages.length;pi++){
+   const first=pi===0,last=pi===pages.length-1,HEAD=first?HEAD1:HEAD2;
+   const cv=document.createElement('canvas'),cx=cv.getContext('2d');
+   cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);cx.scale(sc,sc);cx.textBaseline='middle';
+   const rr=(x,y,w,h,r)=>{cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()};
+   cx.fillStyle='#fff';cx.fillRect(0,0,W,H);
+   const g=cx.createLinearGradient(0,0,W,HEAD);g.addColorStop(0,'#3d8bff');g.addColorStop(1,'#1b5fd6');cx.fillStyle=g;cx.fillRect(0,0,W,HEAD);
+   cx.fillStyle='#fff';cx.textAlign='left';
+   if(first){cx.font='800 38px '+FF;cx.fillText('강릉지구 패스파인더 달란트 · 이수기능 현황',P,44);
+    cx.font='400 20px '+FF;cx.fillText('기준일 '+date+'   ·   대원 '+data.length+'명   ·   총 누적 달란트 '+total,P,86)}
+   else{cx.font='800 28px '+FF;cx.fillText('강릉지구 패스파인더 달란트 · 이수기능 현황 (계속)',P,HEAD/2)}
+   cx.fillStyle='#eef4ff';cx.fillRect(0,HEAD,W,TH);
+   cx.fillStyle='#3a4a66';cx.font='700 18px '+FF;cx.textAlign='left';cx.fillText('대원',P+10,HEAD+TH/2);cx.fillText('이수기능',SK0,HEAD+TH/2);
+   cx.textAlign='center';cols.forEach((c,i)=>cx.fillText(c,cc(i),HEAD+TH/2));
+   let y=HEAD+TH;
+   pages[pi].forEach(({d,h},ri)=>{
+    cx.fillStyle=ri%2?'#f7f9fc':'#fff';cx.fillRect(0,y,W,h);
+    cx.fillStyle='#e5e8eb';cx.fillRect(0,y+h-1,W,1);
+    let nz=23;while(nz>14&&mw(d.k.name,'700 '+nz+'px '+FF)>136)nz--;
+    cx.textAlign='left';cx.fillStyle='#191f28';cx.font='700 '+nz+'px '+FF;cx.fillText(d.k.name,P+10,y+21);
+    cx.fillStyle='#6b7684';cx.font='400 15px '+FF;cx.fillText(((d.k.church||'')+' '+(d.k.grade||'')).trim(),P+10,y+43);
+    cx.textAlign='center';cx.font='500 23px '+FF;
+    [d.a,d.v,d.n,d.s,d.g].forEach((n,i)=>{cx.fillStyle=n?'#191f28':'#b0b8c1';cx.fillText(String(n),cc(i),y+29)});
+    cx.fillStyle='#3182f6';cx.font='800 26px '+FF;cx.fillText(String(d.tot),cc(5),y+29);
+    d.sk.forEach((nm,i)=>{const col=i%PER,ln=Math.floor(i/PER),px=SK0+col*CELL,py=y+7+ln*PITCH,pw=CELL-6,im=imgs[nm];
+     cx.fillStyle='#e8f1ff';rr(px,py,pw,PH,9);cx.fill();
+     const tx=px+(im?30:8),tw=pw-(im?30:8)-6,f=fitPill(nm,tw);
+     if(im){cx.save();rr(px+5,py+5,22,22,11);cx.clip();cx.drawImage(im,px+5,py+5,22,22);cx.restore()}
+     cx.textAlign='left';cx.fillStyle='#1b5fd6';cx.font='500 '+f.z+'px '+FF;
+     const lh=f.z+1,y0=py+PH/2-(f.L.length-1)*lh/2;f.L.forEach((t,j)=>cx.fillText(t,tx,y0+j*lh))});
+    y+=h});
+   if(last){cx.fillStyle='#e8f1ff';cx.fillRect(0,y,W,TOT);
+    cx.textAlign='left';cx.fillStyle='#191f28';cx.font='800 22px '+FF;cx.fillText('합계',P+10,y+TOT/2);
+    cx.textAlign='center';sums.forEach((n,i)=>{cx.fillStyle=i===5?'#3182f6':'#191f28';cx.font=(i===5?'800 26px ':'700 23px ')+FF;cx.fillText(String(n),cc(i),y+TOT/2)})}
+   cx.textAlign='center';cx.fillStyle='#8b95a1';cx.font='400 15px '+FF;
+   cx.fillText('© 강릉지구 패스파인더'+(pages.length>1?'   ·   '+(pi+1)+' / '+pages.length:''),W/2,H-FOOT/2);
+   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+   if(!blob)throw new Error('blob');blobs.push(blob)}
+  const files=blobs.map((b,i)=>new File([b],'패스파인더_현황_'+date+(blobs.length>1?'_'+(i+1):'')+'.png',{type:'image/png'}));
   if(btn){btn.disabled=false;btn.textContent=LBL}
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'강릉지구 패스파인더 달란트 현황'});return}catch(x){if(x&&x.name==='AbortError')return}}
-  showShare(blob,file);
+  if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:'강릉지구 패스파인더 달란트 현황'});return}catch(x){if(x&&x.name==='AbortError')return}}
+  showShare(blobs,files);
  }catch(x){if(btn){btn.disabled=false;btn.textContent=LBL}msg='이미지를 만들지 못했어요.';render()}
 }
 function pTalent(){
