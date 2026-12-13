@@ -192,21 +192,36 @@ async function shareImg(){
   const FF='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
   try{await Promise.all([document.fonts.load('700 20px "Noto Sans KR"'),document.fonts.load('400 20px "Noto Sans KR"')])}catch(x){}
   /* A4 (210x297mm) = 1240x1754 */
-  const W=1240,H=1754,P=30,HEAD1=112,HEAD2=62,TH=40,TOT=50,FOOT=44,PER=5;
-  const CW=72,X0=W-P-CW*6,SK0=P+10+138,SKW=X0-12-SK0,CELL=SKW/PER,PH=32,PITCH=38;
+  const W=1240,H=1754,P=30,HEAD1=150,HEAD2=64,FOOT=60,PER=5,ZF=17;
+  const maxSk=Math.max(0,...data.map(d=>d.sk.length)),hasSk=maxSk>0,AREA=556,GAP=6;
   const mc=document.createElement('canvas').getContext('2d');
   const mw=(s,f)=>{mc.font=f;return mc.measureText(s).width};
-  const wrap=(s,w,f)=>{const L=[];let cur='';for(const ch of s){if(mw(cur+ch,f)>w&&cur){L.push(cur.trim());cur=ch===' '?'':ch}else cur+=ch}if(cur.trim())L.push(cur.trim());return L};
-  const fitPill=(nm,tw)=>{for(const z of [14,13,12,11]){const f='500 '+z+'px '+FF,L=wrap(nm,tw,f);if(L.length<=2&&!(L.length===2&&z>13))return{z,L}}
-   const z=11,f='500 11px '+FF;let L=wrap(nm,tw,f).slice(0,2);let t=L[L.length-1];while(t.length>1&&mw(t+'…',f)>tw)t=t.slice(0,-1);L[L.length-1]=t+'…';return{z,L}};
-  const items=data.map(d=>({d,h:Math.max(58,Math.ceil(d.sk.length/PER)*PITCH+14)}));
-  const cap=first=>H-(first?HEAD1:HEAD2)-TH-FOOT;
-  const pages=[];let cur=[],used=0;
-  items.forEach(it=>{if(used+it.h>cap(pages.length===0)&&cur.length){pages.push(cur);cur=[];used=0}cur.push(it);used+=it.h});
-  if(used+TOT>cap(pages.length===0)){pages.push(cur);cur=[]}
-  pages.push(cur);
-  const total=data.reduce((a,d)=>a+d.tot,0),sums=['a','v','n','s','g','tot'].map(f=>data.reduce((a,d)=>a+d[f],0));
-  const cols=['출석','기억절','설교노트','교과공부','잘했어요','누적'],cc=i=>X0+CW*i+CW/2;
+  const FZ='500 '+ZF+'px '+FF;
+  const wrap=(s,w)=>{const L=[];let cur='';for(const ch of s){if(mw(cur+ch,FZ)>w&&cur){L.push(cur.trim());cur=ch===' '?'':ch}else cur+=ch}if(cur.trim())L.push(cur.trim());return L};
+  /* 타원(알약) 너비는 이수기능 이름 길이에 맞춘다 */
+  const mkPill=nm=>{const im=imgs[nm],tx=im?30:10;let w=tx+mw(nm,FZ)+12,L=[nm];
+   if(w>AREA){const tw=AREA-tx-12;L=wrap(nm,tw);if(L.length>3){L=L.slice(0,3);let t=L[2];while(t.length>1&&mw(t+'…',FZ)>tw)t=t.slice(0,-1);L[2]=t+'…'}w=AREA}
+   return{nm,im,pw:Math.ceil(w),tx,L,ph:L.length>1?L.length*(ZF+2)+10:30}};
+  const sky=data.map(d=>{const pills=d.sk.map(mkPill),lines=[];let c=[],x=0;
+   pills.forEach(p=>{if(c.length&&(c.length>=PER||x+GAP+p.pw>AREA)){lines.push(c);c=[];x=0}x+=(c.length?GAP:0)+p.pw;c.push(p)});
+   if(c.length)lines.push(c);
+   const ls=lines.map(c=>({c,h:Math.max(...c.map(p=>p.ph)),w:c.reduce((a,p)=>a+p.pw,0)+GAP*(c.length-1)}));
+   return{lines:ls,sh:ls.reduce((a,l)=>a+l.h,0)+Math.max(0,ls.length-1)*6}});
+  const SKW=hasSk?Math.max(...sky.flatMap(s=>s.lines.map(l=>l.w))):0,SK0=hasSk?W-P-SKW:W-P;
+  /* 이수기능 칸 크기에 따라 이름·달란트 영역의 글자와 칸 너비를 키운다(같은 쪽수 안에서) */
+  const build=f=>{const NW=Math.round(140*f),X0=P+10+NW,end=hasSk?SK0-14:W-P,CW=(end-X0)/6,TH=Math.round(46*f),TOT=Math.round(58*f),RH=Math.round(62*f);
+   const items=data.map((d,i)=>({d,lines:sky[i].lines,h:Math.max(RH,sky[i].lines.length?sky[i].sh+18:0)}));
+   const cap=first=>H-(first?HEAD1:HEAD2)-TH-FOOT;
+   const pages=[];let cur=[],used=0;
+   items.forEach(it=>{if(used+it.h>cap(pages.length===0)&&cur.length){pages.push(cur);cur=[];used=0}cur.push(it);used+=it.h});
+   if(used+TOT>cap(pages.length===0)){pages.push(cur);cur=[]}
+   pages.push(cur);
+   return{f,NW,X0,CW,TH,TOT,pages}};
+  const base=build(1);let L=base;
+  for(let f=1.3;f>1.001;f-=0.05){const t=build(f);if(t.CW>=76*f+1&&t.pages.length<=base.pages.length){L=t;break}}
+  const {f,NW,X0,CW,TH,TOT,pages}=L;
+  const total=data.reduce((a,d)=>a+d.tot,0),sums=['a','v','n','s','g','tot'].map(k=>data.reduce((a,d)=>a+d[k],0));
+  const cols=['출석','기억절','설교노트','교과공부','잘했어요','누적'],cc=i=>X0+CW*i+CW/2,fz=n=>Math.round(n*f);
   const blobs=[],sc=1.5;
   for(let pi=0;pi<pages.length;pi++){
    const first=pi===0,last=pi===pages.length-1,HEAD=first?HEAD1:HEAD2;
@@ -216,33 +231,37 @@ async function shareImg(){
    cx.fillStyle='#fff';cx.fillRect(0,0,W,H);
    const g=cx.createLinearGradient(0,0,W,HEAD);g.addColorStop(0,'#3d8bff');g.addColorStop(1,'#1b5fd6');cx.fillStyle=g;cx.fillRect(0,0,W,HEAD);
    cx.fillStyle='#fff';cx.textAlign='left';
-   if(first){cx.font='800 38px '+FF;cx.fillText('강릉지구 패스파인더 달란트 · 이수기능 현황',P,44);
-    cx.font='400 20px '+FF;cx.fillText('기준일 '+date+'   ·   대원 '+data.length+'명   ·   총 누적 달란트 '+total,P,86)}
+   if(first){cx.font='800 40px '+FF;cx.fillText('강릉지구 패스파인더',P,50);
+    cx.font='700 26px '+FF;cx.fillText('달란트 · 이수기능 현황',P,94);
+    cx.font='400 19px '+FF;cx.fillText('기준일 '+date+'  ·  대원 '+data.length+'명  ·  총 누적 달란트 '+total,P,128)}
    else{cx.font='800 28px '+FF;cx.fillText('강릉지구 패스파인더 달란트 · 이수기능 현황 (계속)',P,HEAD/2)}
    cx.fillStyle='#eef4ff';cx.fillRect(0,HEAD,W,TH);
-   cx.fillStyle='#3a4a66';cx.font='700 18px '+FF;cx.textAlign='left';cx.fillText('대원',P+10,HEAD+TH/2);cx.fillText('이수기능',SK0,HEAD+TH/2);
+   cx.fillStyle='#3a4a66';cx.font='700 '+fz(19)+'px '+FF;cx.textAlign='left';cx.fillText('대원',P+10,HEAD+TH/2);
+   if(hasSk)cx.fillText('이수기능',SK0,HEAD+TH/2);
    cx.textAlign='center';cols.forEach((c,i)=>cx.fillText(c,cc(i),HEAD+TH/2));
    let y=HEAD+TH;
-   pages[pi].forEach(({d,h},ri)=>{
+   pages[pi].forEach(({d,h,lines},ri)=>{
     cx.fillStyle=ri%2?'#f7f9fc':'#fff';cx.fillRect(0,y,W,h);
     cx.fillStyle='#e5e8eb';cx.fillRect(0,y+h-1,W,1);
-    let nz=23;while(nz>14&&mw(d.k.name,'700 '+nz+'px '+FF)>136)nz--;
-    cx.textAlign='left';cx.fillStyle='#191f28';cx.font='700 '+nz+'px '+FF;cx.fillText(d.k.name,P+10,y+21);
-    cx.fillStyle='#6b7684';cx.font='400 15px '+FF;cx.fillText(((d.k.church||'')+' '+(d.k.grade||'')).trim(),P+10,y+43);
-    cx.textAlign='center';cx.font='500 23px '+FF;
-    [d.a,d.v,d.n,d.s,d.g].forEach((n,i)=>{cx.fillStyle=n?'#191f28':'#b0b8c1';cx.fillText(String(n),cc(i),y+29)});
-    cx.fillStyle='#3182f6';cx.font='800 26px '+FF;cx.fillText(String(d.tot),cc(5),y+29);
-    d.sk.forEach((nm,i)=>{const col=i%PER,ln=Math.floor(i/PER),px=SK0+col*CELL,py=y+7+ln*PITCH,pw=CELL-6,im=imgs[nm];
-     cx.fillStyle='#e8f1ff';rr(px,py,pw,PH,9);cx.fill();
-     const tx=px+(im?30:8),tw=pw-(im?30:8)-6,f=fitPill(nm,tw);
-     if(im){cx.save();rr(px+5,py+5,22,22,11);cx.clip();cx.drawImage(im,px+5,py+5,22,22);cx.restore()}
-     cx.textAlign='left';cx.fillStyle='#1b5fd6';cx.font='500 '+f.z+'px '+FF;
-     const lh=f.z+1,y0=py+PH/2-(f.L.length-1)*lh/2;f.L.forEach((t,j)=>cx.fillText(t,tx,y0+j*lh))});
+    let nz=fz(25);while(nz>14&&mw(d.k.name,'700 '+nz+'px '+FF)>NW-8)nz--;
+    cx.textAlign='left';cx.fillStyle='#191f28';cx.font='700 '+nz+'px '+FF;cx.fillText(d.k.name,P+10,y+fz(25));
+    cx.fillStyle='#6b7684';cx.font='400 '+fz(16)+'px '+FF;cx.fillText(((d.k.church||'')+' '+(d.k.grade||'')).trim(),P+10,y+fz(50));
+    cx.textAlign='center';cx.font='500 '+fz(25)+'px '+FF;
+    [d.a,d.v,d.n,d.s,d.g].forEach((n,i)=>{cx.fillStyle=n?'#191f28':'#b0b8c1';cx.fillText(String(n),cc(i),y+fz(34))});
+    cx.fillStyle='#3182f6';cx.font='800 '+fz(28)+'px '+FF;cx.fillText(String(d.tot),cc(5),y+fz(34));
+    let ly=y+9;
+    lines.forEach(l=>{let px=SK0;l.c.forEach(p=>{const py=ly+(l.h-p.ph)/2;
+      cx.fillStyle='#e8f1ff';rr(px,py,p.pw,p.ph,Math.min(15,p.ph/2));cx.fill();
+      if(p.im){cx.save();const iy=py+(p.ph-22)/2;rr(px+5,iy,22,22,11);cx.clip();cx.drawImage(p.im,px+5,iy,22,22);cx.restore()}
+      cx.textAlign='left';cx.fillStyle='#1b5fd6';cx.font=FZ;
+      const lh=ZF+2,y0=py+p.ph/2-(p.L.length-1)*lh/2;p.L.forEach((t,j)=>cx.fillText(t,px+p.tx,y0+j*lh));
+      px+=p.pw+GAP});
+     ly+=l.h+6});
     y+=h});
    if(last){cx.fillStyle='#e8f1ff';cx.fillRect(0,y,W,TOT);
-    cx.textAlign='left';cx.fillStyle='#191f28';cx.font='800 22px '+FF;cx.fillText('합계',P+10,y+TOT/2);
-    cx.textAlign='center';sums.forEach((n,i)=>{cx.fillStyle=i===5?'#3182f6':'#191f28';cx.font=(i===5?'800 26px ':'700 23px ')+FF;cx.fillText(String(n),cc(i),y+TOT/2)})}
-   cx.textAlign='center';cx.fillStyle='#8b95a1';cx.font='400 15px '+FF;
+    cx.textAlign='left';cx.fillStyle='#191f28';cx.font='800 '+fz(23)+'px '+FF;cx.fillText('합계',P+10,y+TOT/2);
+    cx.textAlign='center';sums.forEach((n,i)=>{cx.fillStyle=i===5?'#3182f6':'#191f28';cx.font=(i===5?'800 '+fz(28):'700 '+fz(24))+'px '+FF;cx.fillText(String(n),cc(i),y+TOT/2)})}
+   cx.textAlign='center';cx.fillStyle='#8b95a1';cx.font='400 16px '+FF;
    cx.fillText('© 강릉지구 패스파인더'+(pages.length>1?'   ·   '+(pi+1)+' / '+pages.length:''),W/2,H-FOOT/2);
    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
    if(!blob)throw new Error('blob');blobs.push(blob)}
