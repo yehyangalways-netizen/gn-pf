@@ -103,7 +103,7 @@ function localDB(){
    async add(o){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);write(c,m=>{m[id]=cp(o)});return{id}}}}
  }
 }
-let db=null,S={admin:undefined,common:undefined,members:[],kids:[],talent:[],skills:[],dayskills:[],resets:[],patches:[],skillx:[],history:[],logo:null},me=null,page='talent',date=today(),yr=new Date().getFullYear(),cert='',dirty=0,msg='',armed='',tried=0,tsort={key:'grade',dir:'a'},bdate=today(),cdate=today(),bun=new Set(),hfk='',hfb='',hfd='';
+let db=null,S={admin:undefined,common:undefined,members:[],kids:[],talent:[],skills:[],dayskills:[],resets:[],patches:[],skillx:[],history:[],logo:null},me=null,page='talent',date=today(),yr=new Date().getFullYear(),cert='',dirty=0,msg='',armed='',tried=0,tsort={key:'grade',dir:'a'},bdate=today(),cdate=today(),bun=new Set(),hfk='',hfb='',hfd='',cyr=clubYr(today());
 const MEDAL='<svg class="medal" viewBox="0 0 64 82" width="84" height="108" aria-hidden="true"><path d="M14 0h17l11 34H25z" fill="#3182f6"/><path d="M50 0H33L22 34h17z" fill="#e5484d"/><circle cx="32" cy="54" r="24" fill="#d99a00"/><circle cx="32" cy="54" r="19" fill="#ffd54a" stroke="#f5b301" stroke-width="2"/><path d="M32 41l3.8 7.8 8.6 1.2-6.2 6 1.5 8.5L32 60.4l-7.7 4.1 1.5-8.5-6.2-6 8.6-1.2z" fill="#f5b301"/></svg>';
 const hk=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.codePointAt(0))>>>0;return 'p'+h.toString(36)};
 const dot=nm=>{const p=S.patches.find(x=>x.name===nm);return p&&p.img?`<span class="dot p"><img src="${e(p.img)}" alt="${e(nm)}"></span>`:`<span class="dot">${e(nm.slice(0,1))}</span>`};
@@ -140,7 +140,7 @@ async function init(){
  setTimeout(()=>{if(S.admin===undefined)$('app').innerHTML='<div class="card">데이터를 불러오지 못했어요. 새로고침해 주세요.</div>'},10000);
  db.doc('cfg/admin').onSnapshot(s=>{S.admin=s.exists?s.data():null;rr()});
  db.doc('cfg/common').onSnapshot(s=>{S.common=s.exists?s.data():null;rr()});
- for(const k of ['members','kids','talent','skills','dayskills','resets','patches','skillx','history'])db.collection(k).onSnapshot(q=>{S[k]=q.docs.map(d=>({id:d.id,...d.data()}));rr()});
+ for(const k of ['members','kids','talent','skills','dayskills','resets','patches','skillx','history'])db.collection(k).onSnapshot(q=>{S[k]=q.docs.map(d=>{const o={id:d.id,...d.data()};return k==='kids'?promoteKid(o):o});rr()});
 }
 function render(){const sc=document.querySelector('.tw.t'),sl=sc?sc.scrollLeft:0,stp=sc?sc.scrollTop:0,sy=window.scrollY;render0();const n=document.querySelector('.tw.t');if(n){n.scrollLeft=sl;n.scrollTop=stp}const ce=document.getElementById('cert');if(ce)ce.style.zoom=Math.min(1,((ce.parentElement.clientWidth-32)||794)/794);window.scrollTo(0,sy)}
 function render0(){
@@ -293,6 +293,8 @@ function pHist(){
  <div class="card"><b>지급자별 순지급 합계</b><br>${sums||'<span class="mut">아직 기록이 없어요.</span>'}</div>
  <p class="mut">${L.length}건${L.length>200?' 중 최근 200건 표시':''} · 이 기능이 적용된 이후의 지급부터 기록돼요.</p>${L.slice(0,200).map(row).join('')}`;
 }
+function clubYr(ds){const y=+ds.slice(0,4),m=+ds.slice(5,7);return m>=3?y:y-1}
+function promoteKid(o){const dl=Math.max(0,clubYr(today())-(+o.gy||2026));o.grade0=o.grade;const m=/(\d+)(\s*)(세|학년)/.exec(o.grade||'');if(dl&&m)o.grade=o.grade.replace(m[0],(+m[1]+dl)+m[2]+m[3]);return o}
 function pTalent(){
  window.__trows=[];const r0=lastReset(date),per=S.talent.filter(t=>t.date>r0&&t.date<=date),all=S.talent.filter(t=>t.date<=date);
 
@@ -319,18 +321,18 @@ function pSkill(){
  <div class="card"><b>이수기능 입력</b><p class="mut">날짜와 이수기능 이름을 입력하면 그날 출석 체크된 모든 대원에게 자동 반영되고, 출석 체크를 해제하면 자동으로 빠져요.</p><div class="row"><input type="date" id="bd2" value="${today()}"><input id="bn" autocomplete="off" placeholder="이수기능 이름 검색·입력"></div><div id="bres" class="res"></div><button data-a="addDay">추가</button></div>
  ${by||'<p class="mut">이 해의 이수 기록이 없어요.</p>'}`;
 }
-function totals(k){const t=S.talent.filter(x=>x.kid===k);return{a:t.filter(x=>x.a).length,v:t.filter(x=>x.v).length,s:t.reduce((a,x)=>a+(+x.s||0),0),n:t.filter(x=>x.n).length,g:t.reduce((a,x)=>a+(+x.g||0),0),sk:eff().filter(x=>x.kid===k),get u(){return[...new Set(this.sk.map(s=>s.name))]}}}
+function totals(k,y){const ya=!y||y==='all',t=S.talent.filter(x=>x.kid===k&&(ya||clubYr(x.date)==y));return{a:t.filter(x=>x.a).length,v:t.filter(x=>x.v).length,s:t.reduce((a,x)=>a+(+x.s||0),0),n:t.filter(x=>x.n).length,g:t.reduce((a,x)=>a+(+x.g||0),0),sk:eff().filter(x=>x.kid===k&&(ya||clubYr(x.date)==y)),get u(){return[...new Set(this.sk.map(s=>s.name))]}}}
 function pCert(){
- const ks=sortK().map(k=>({k,...totals(k.id)}));
- const c=cert&&S.kids.find(k=>k.id===cert),t=c&&totals(cert);
- return `<h2>명예의 전당</h2><div class="tw"><table><tr><th>대원</th><th>출석</th><th>기억절</th><th>교과</th><th>설교노트</th><th>👍</th><th>이수기능</th><th></th></tr>${ks.map(x=>`<tr><td>${e(x.k.name)}</td><td>${x.a}</td><td>${x.v}</td><td>${x.s}</td><td>${x.n}</td><td>${x.g}</td><td>${x.u.length}</td><td><button class="s g" data-a="cert" data-k="${x.k.id}">상장</button></td></tr>`).join('')||'<tr><td colspan="8" class="mut">등록된 대원이 없어요.</td></tr>'}</table></div>`+
- (c?`<div class="row"><label>상장 날짜 <input type="date" id="cd" data-c="cdate" value="${cdate}"></label></div><div class="cert" id="cert"><div class="ttl">${MEDAL}<h2>상 장</h2>${MEDAL}</div><p class="org">강릉지구 패스파인더</p><div class="nm">${e(c.name)} 대원</div><div class="sub">${e(c.church||'')} ${e(c.grade||'')}</div><p>위 대원은 성실하게 참석하고<br>말씀을 암송하며<br>교과공부와 이수기능에 힘썼기에<br>이 상장을 수여합니다.</p><p>출석 <b>${t.a}</b>회 · 기억절 <b>${t.v}</b>회 · 교과공부 <b>${t.s}</b>회<br>설교노트 <b>${t.n}</b>회 · 이수기능 <b>${t.u.length}</b>개</p><p>${t.u.map(n=>`<span class="chip">${dot(n)} ${e(n)}</span>`).join('')||'<span class="mut">이수한 기능 없음</span>'}</p><p>${(d=>d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일')(new Date(cdate+'T00:00:00'))}</p><div class="cf">${S.logo&&S.logo.img?`<img class="clogo" src="${e(S.logo.img)}" alt="로고">`:FB}<b>제칠일안식일예수재림교회</b></div></div><p class="mut">인쇄: 상단 메뉴의 Export → PDF를 사용하면 상장만 출력돼요.</p>`:'<p class="mut">대원 옆의 상장 버튼을 누르면 상장이 만들어져요.</p>');
+ const cys=[...new Set([clubYr(today()),...S.talent.map(x=>clubYr(x.date)),...eff().map(x=>clubYr(x.date))])].filter(Boolean).sort((a,b)=>b-a),ks=sortK().map(k=>({k,...totals(k.id,cyr)}));
+ const c=cert&&S.kids.find(k=>k.id===cert),t=c&&totals(cert,cyr);
+ return `<h2>명예의 전당</h2><div class="row"><label>기준 연도 <select data-c="cyr">${cys.map(y=>`<option value="${y}" ${y==cyr?'selected':''}>${y}년도 (${y}.3~${y+1}.2)</option>`).join('')}<option value="all" ${cyr==='all'?'selected':''}>전체(누적)</option></select></label></div><p class="mut">연도는 3월부터 이듬해 2월까지예요. 선택한 연도의 출석·기억절·교과공부·설교노트·이수기능만 집계해서 표와 상장에 표시해요.</p><div class="tw"><table><tr><th>대원</th><th>출석</th><th>기억절</th><th>교과</th><th>설교노트</th><th>👍</th><th>이수기능</th><th></th></tr>${ks.map(x=>`<tr><td>${e(x.k.name)}</td><td>${x.a}</td><td>${x.v}</td><td>${x.s}</td><td>${x.n}</td><td>${x.g}</td><td>${x.u.length}</td><td><button class="s g" data-a="cert" data-k="${x.k.id}">상장</button></td></tr>`).join('')||'<tr><td colspan="8" class="mut">등록된 대원이 없어요.</td></tr>'}</table></div>`+
+ (c?`<div class="row"><label>상장 날짜 <input type="date" id="cd" data-c="cdate" value="${cdate}"></label></div><div class="cert" id="cert"><div class="ttl">${MEDAL}<h2>상 장</h2>${MEDAL}</div><p class="org">강릉지구 패스파인더</p>${cyr==='all'?'':`<p class="mut" style="margin:0">${cyr}년도 (${cyr}.3 ~ ${cyr+1}.2)</p>`}<div class="nm">${e(c.name)} 대원</div><div class="sub">${e(c.church||'')} ${e(c.grade||'')}</div><p>위 대원은 ${cyr==='all'?'':cyr+'년도 한 해 동안 '}성실하게 참석하고<br>말씀을 암송하며<br>교과공부와 이수기능에 힘썼기에<br>이 상장을 수여합니다.</p><p>출석 <b>${t.a}</b>회 · 기억절 <b>${t.v}</b>회 · 교과공부 <b>${t.s}</b>회<br>설교노트 <b>${t.n}</b>회 · 이수기능 <b>${t.u.length}</b>개</p><p>${t.u.map(n=>`<span class="chip">${dot(n)} ${e(n)}</span>`).join('')||'<span class="mut">이수한 기능 없음</span>'}</p><p>${(d=>d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일')(new Date(cdate+'T00:00:00'))}</p><div class="cf">${S.logo&&S.logo.img?`<img class="clogo" src="${e(S.logo.img)}" alt="로고">`:FB}<b>제칠일안식일예수재림교회</b></div></div><p class="mut">인쇄: 상단 메뉴의 Export → PDF를 사용하면 상장만 출력돼요.</p>`:'<p class="mut">대원 옆의 상장 버튼을 누르면 상장이 만들어져요.</p>');
 }
 function pAdmin(){
  const pend=S.members.filter(m=>m.status!=='ok'),ok=S.members.filter(m=>m.status==='ok');
  const D=(p,l)=>`<button class="s r" data-a="del" data-p="${p}">${armed===p?'한 번 더 누르면 삭제':(l||'삭제')}</button>`;
  return `<div class="card"><b>달란트 지급 히스토리</b><p class="mut">누가 어떤 대원에게 달란트를 지급했는지 볼 수 있어요.</p><button data-a="pg" data-p="hist">📜 히스토리 보기</button></div>
- <h2>대원 등록</h2><div class="row"><input id="kn" placeholder="대원 이름"><input id="kg" placeholder="학년"><input id="kc" placeholder="교회"></div><button data-a="addKid">등록</button>
+ <h2>대원 등록</h2><p class="mut">학년은 매년 3월에 자동으로 한 학년씩 올라가요. 등록할 때는 지금 학년을 입력하세요.</p><div class="row"><input id="kn" placeholder="대원 이름"><input id="kg" placeholder="학년"><input id="kc" placeholder="교회"></div><button data-a="addKid">등록</button>
  <div>${sortK().map(k=>`<div class="row"><span style="flex:1">${e(k.name)} <span class="mut">${e(k.grade||'')} ${e(k.church||'')}</span></span>${D('kids/'+k.id)}</div>`).join('')}</div>
  <h2>가입 승인</h2>${pend.map(m=>`<div class="row"><span style="flex:1">${e(m.name)} <span class="mut">(${e(m.id)})</span></span><button class="s" data-a="ok" data-p="${m.id}">승인</button>${D('members/'+m.id,'거절')}</div>`).join('')||'<p class="mut">대기 중인 신청이 없어요.</p>'}
  <h2>회원 목록</h2>${ok.map(m=>`<div class="row"><span style="flex:1">${e(m.name)} <span class="mut">(${e(m.id)})</span></span>${D('members/'+m.id)}</div>`).join('')||'<p class="mut">아직 없어요.</p>'}
@@ -364,12 +366,12 @@ const A={
   if(S.members.some(m=>m.id===i)||(S.admin&&S.admin.id===i)||/[\/\s]/.test(i)){msg='사용할 수 없는 아이디예요.';return render()}
   try{await db.doc('members/'+i).set({name:n,hash:await H(p),status:'pending'});msg='가입 신청 완료. 관리자 승인 후 로그인할 수 있어요.'}catch(x){msg='가입 신청에 실패했어요. 관리자에게 문의해 주세요.'}render()},
  async bulk(){const n=v('bn');if(!n){msg='이수기능 이름을 입력해 주세요.';return render()}const ks=sortK().filter(k=>S.talent.some(t=>t.date===bdate&&t.kid===k.id&&t.a)&&!bun.has(k.id)&&!S.skills.some(s=>s.kid===k.id&&s.name===n&&s.date===bdate));if(!ks.length){msg='추가할 대원이 없어요. (이미 입력했거나 선택된 대원이 없어요)';return render()}await Promise.all(ks.map(k=>db.collection('skills').add({kid:k.id,name:n,date:bdate,year:+bdate.slice(0,4)})));yr=+bdate.slice(0,4);msg=ks.length+'명 일괄 추가 완료';render()},
- async addDay(){const n=v('bn'),d=v('bd2');if(!n||!d){msg='날짜와 이수기능 이름을 입력해 주세요.';return render()}if(S.dayskills.some(x=>x.date===d&&x.name===n)){msg='이미 입력된 이수기능이에요.';return render()}await db.collection('dayskills').add({date:d,name:n,year:+d.slice(0,4)});yr=+d.slice(0,4);msg='저장 완료';render()},
+ async addDay(){const n=v('bn'),d=v('bd2');if(!n||!d){msg='날짜와 이수기능 이름을 입력해 주세요.';return render()}const ex=S.dayskills.find(x=>x.date===d&&x.name===n);if(ex){const xs=S.skillx.filter(x=>x.id.startsWith(ex.id+'_'));if(!xs.length){msg='이미 입력된 이수기능이에요.';return render()}await Promise.all(xs.map(x=>db.doc('skillx/'+x.id).delete()));yr=+d.slice(0,4);msg='저장 완료 · 개별 삭제했던 대원 '+xs.length+'명에게 다시 반영했어요';return render()}await db.collection('dayskills').add({date:d,name:n,year:+d.slice(0,4)});yr=+d.slice(0,4);msg='저장 완료';render()},
  srt(d){if(tsort.key===d.k)tsort.dir=tsort.dir==='a'?'d':'a';else{tsort.key=d.k;tsort.dir='a'}render()},
  out(){me=null;sess(null);msg='';render()},
  pg(d){page=d.p;msg='';render()}, share(){return shareImg()},
  cert(d){cert=d.k;render()},
- async addKid(){const n=v('kn');if(n)await db.collection('kids').add({name:n,grade:v('kg'),church:v('kc')})},
+ async addKid(){const n=v('kn');if(n)await db.collection('kids').add({name:n,grade:v('kg'),church:v('kc'),gy:clubYr(today())})},
  async addSkill(){const k=v('sk'),n=v('sm'),d=v('sd');if(!k||!n||!d)return;await db.collection('skills').add({kid:k,name:n,date:d,year:+d.slice(0,4)});yr=+d.slice(0,4)},
  async ok(d){await db.doc('members/'+d.p).update({status:'ok'})},
  async del(d){if(armed!==d.p){armed=d.p;return render()}armed='';await db.doc(d.p).delete()},
@@ -392,6 +394,7 @@ const A={
  async reset(){const d=v('rd');if(!d)return;if(armed!=='reset'){armed='reset';msg='한 번 더 누르면 '+d+' 기준으로 초기화돼요.';return render()}armed='';msg='초기화 완료';await db.collection('resets').add({date:d})}
 };
 const C={
+ cyr(el){cyr=el.value==='all'?'all':+el.value;render()},
  hfk(el){hfk=el.value;render()},hfb(el){hfb=el.value;render()},hfd(el){hfd=el.value;render()},
  date(el){date=el.value||today();render()},
  cdate(el){cdate=el.value||today();render()},
