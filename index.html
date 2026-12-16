@@ -27,6 +27,7 @@ button:active{transform:scale(.97)}
 button.g{background:var(--pri2);color:var(--pri);border:0}button.r{background:var(--bad);color:#fff}button.s{padding:7px 13px;font-size:.85rem;border-radius:999px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.row>input{flex:1;min-width:110px}
 nav{display:flex;gap:4px;overflow-x:auto;padding:5px;margin:12px 0;background:var(--card);border-radius:20px;box-shadow:var(--sh);scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav.sub{margin:-4px 0 14px;padding:4px}nav.sub button{padding:8px 10px;font-size:13px}
 nav button{white-space:nowrap;flex:1;border-radius:15px;padding:10px 14px}nav button.g{background:transparent;color:var(--mut)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.stat{background:var(--card);border-radius:24px;padding:18px;text-align:left;box-shadow:var(--sh)}.stat b{display:block;font-size:2rem;font-weight:800;letter-spacing:-.04em;color:var(--pri)}.stat span{font-size:.82rem;color:var(--mut)}
@@ -103,7 +104,7 @@ function localDB(){
    async add(o){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);write(c,m=>{m[id]=cp(o)});return{id}}}}
  }
 }
-let db=null,S={admin:undefined,common:undefined,members:[],kids:[],talent:[],skills:[],dayskills:[],resets:[],patches:[],skillx:[],history:[],logo:null},me=null,page='talent',date=today(),yr=new Date().getFullYear(),cert='',dirty=0,msg='',armed='',tried=0,tsort={key:'grade',dir:'a'},bdate=today(),cdate=today(),bun=new Set(),hfk='',hfb='',hfd='',cyr=clubYr(today());
+let db=null,S={admin:undefined,common:undefined,members:[],kids:[],talent:[],skills:[],dayskills:[],resets:[],patches:[],skillx:[],history:[],logo:null},me=null,page='talent',date=today(),yr=new Date().getFullYear(),cert='',dirty=0,msg='',armed='',tried=0,tsort={key:'grade',dir:'a'},bdate=today(),cdate=today(),bun=new Set(),hfk='',hfb='',hfd='',asb='kids',cyr=clubYr(today());
 const MEDAL='<svg class="medal" viewBox="0 0 64 82" width="84" height="108" aria-hidden="true"><path d="M14 0h17l11 34H25z" fill="#3182f6"/><path d="M50 0H33L22 34h17z" fill="#e5484d"/><circle cx="32" cy="54" r="24" fill="#d99a00"/><circle cx="32" cy="54" r="19" fill="#ffd54a" stroke="#f5b301" stroke-width="2"/><path d="M32 41l3.8 7.8 8.6 1.2-6.2 6 1.5 8.5L32 60.4l-7.7 4.1 1.5-8.5-6.2-6 8.6-1.2z" fill="#f5b301"/></svg>';
 const hk=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.codePointAt(0))>>>0;return 'p'+h.toString(36)};
 const dot=nm=>{const p=S.patches.find(x=>x.name===nm);return p&&p.img?`<span class="dot p"><img src="${e(p.img)}" alt="${e(nm)}"></span>`:`<span class="dot">${e(nm.slice(0,1))}</span>`};
@@ -287,7 +288,7 @@ function pHist(){
  const row=h=>{const d=dl(h),what=two(h.f)?TF[h.f]+(d>0?' 지급':' 취소'):TF[h.f]+' '+h.from+' → '+h.to;
   return `<div class="card"><div class="row" style="justify-content:space-between"><span><b>${e(kn(h))}</b> · ${e(what)}</span><b ${d>0?'class="okc"':'style="color:var(--bad)"'}>${d>0?'+':''}${d}</b></div><span class="mut">지급자 ${e(h.byName||h.by)} · ${fmt(h.ts)} · 지급일 ${e(h.date)}</span></div>`};
  const sums=bys.map(([id,nm])=>{const hs=H0.filter(h=>h.by===id),v=hs.reduce((a,h)=>a+dl(h),0);return `<span class="chip">${e(nm)} ${v>0?'+':''}${v} <span class="mut">(${hs.length}건)</span></span>`}).join('');
- return `<h2>달란트 지급 히스토리</h2><div class="row"><button class="g s" data-a="pg" data-p="admin">← 관리자 페이지</button></div>
+ return `<h2>달란트 지급 히스토리</h2>
  <div class="row"><select data-c="hfk"><option value="">대원 전체</option>${sortK().map(k=>`<option value="${e(k.id)}" ${hfk===k.id?'selected':''}>${e(k.name)}</option>`).join('')}</select><select data-c="hfb"><option value="">지급자 전체</option>${bys.map(([id,nm])=>`<option value="${e(id)}" ${hfb===id?'selected':''}>${e(nm)}</option>`).join('')}</select></div>
  <div class="row"><label>지급일 <input type="date" data-c="hfd" value="${e(hfd)}"></label>${hfd?'<button class="g s" data-a="hclr">날짜 해제</button>':''}</div>
  <div class="card"><b>지급자별 순지급 합계</b><br>${sums||'<span class="mut">아직 기록이 없어요.</span>'}</div>
@@ -295,6 +296,16 @@ function pHist(){
 }
 function clubYr(ds){const y=+ds.slice(0,4),m=+ds.slice(5,7);return m>=3?y:y-1}
 function promoteKid(o){const dl=Math.max(0,clubYr(today())-(+o.gy||2026));o.grade0=o.grade;const m=/(\d+)(\s*)(세|학년)/.exec(o.grade||'');if(dl&&m)o.grade=o.grade.replace(m[0],(+m[1]+dl)+m[2]+m[3]);return o}
+function pAdmin(){
+ const raw=pAdmin0().replace(/^<div class="card"><b>달란트 지급 히스토리[\s\S]*?<\/div>\n/,'');
+ const parts=raw.split('<h2>').filter(x=>x.trim()).map(x=>{const i=x.indexOf('</h2>');return{t:x.slice(0,i),h:x.slice(i+5)}});
+ const grp={kids:['대원 등록'],mem:['가입 승인','회원 목록'],patch:['기능장 패치 관리'],reset:['달란트시장 초기화'],acc:['관리자 계정 변경','회원 공통 비밀번호']};
+ const pend=S.members.filter(m=>m.status!=='ok').length;
+ const subs=[['kids','👥 대원'],['mem','✅ 회원'+(pend?' ('+pend+')':'')],['hist','📜 지급 히스토리'],['patch','🏅 패치'],['reset','🔄 초기화'],['acc','🔑 계정']];
+ if(!subs.some(x=>x[0]===asb))asb='kids';
+ const body=asb==='hist'?pHist():parts.filter(p=>grp[asb].includes(p.t)).map(p=>`<h2>${p.t}</h2>${p.h}`).join('');
+ return `<nav class="sub">${subs.map(x=>`<button class="${asb===x[0]?'':'g'}" data-a="asub" data-s="${x[0]}">${x[1]}</button>`).join('')}</nav>${body}`;
+}
 function pTalent(){
  window.__trows=[];const r0=lastReset(date),per=S.talent.filter(t=>t.date>r0&&t.date<=date),all=S.talent.filter(t=>t.date<=date);
 
@@ -328,7 +339,7 @@ function pCert(){
  return `<h2>명예의 전당</h2><div class="row"><label>기준 연도 <select data-c="cyr">${cys.map(y=>`<option value="${y}" ${y==cyr?'selected':''}>${y}년도 (${y}.3~${y+1}.2)</option>`).join('')}<option value="all" ${cyr==='all'?'selected':''}>전체(누적)</option></select></label></div><p class="mut">연도는 3월부터 이듬해 2월까지예요. 선택한 연도의 출석·기억절·교과공부·설교노트·이수기능만 집계해서 표와 상장에 표시해요.</p><div class="tw"><table><tr><th>대원</th><th>출석</th><th>기억절</th><th>교과</th><th>설교노트</th><th>👍</th><th>이수기능</th><th></th></tr>${ks.map(x=>`<tr><td>${e(x.k.name)}</td><td>${x.a}</td><td>${x.v}</td><td>${x.s}</td><td>${x.n}</td><td>${x.g}</td><td>${x.u.length}</td><td><button class="s g" data-a="cert" data-k="${x.k.id}">상장</button></td></tr>`).join('')||'<tr><td colspan="8" class="mut">등록된 대원이 없어요.</td></tr>'}</table></div>`+
  (c?`<div class="row"><label>상장 날짜 <input type="date" id="cd" data-c="cdate" value="${cdate}"></label></div><div class="cert" id="cert"><div class="ttl">${MEDAL}<h2>상 장</h2>${MEDAL}</div><p class="org">강릉지구 패스파인더</p>${cyr==='all'?'':`<p class="mut" style="margin:0">${cyr}년도 (${cyr}.3 ~ ${cyr+1}.2)</p>`}<div class="nm">${e(c.name)} 대원</div><div class="sub">${e(c.church||'')} ${e(c.grade||'')}</div><p>위 대원은 ${cyr==='all'?'':cyr+'년도 한 해 동안 '}성실하게 참석하고<br>말씀을 암송하며<br>교과공부와 이수기능에 힘썼기에<br>이 상장을 수여합니다.</p><p>출석 <b>${t.a}</b>회 · 기억절 <b>${t.v}</b>회 · 교과공부 <b>${t.s}</b>회<br>설교노트 <b>${t.n}</b>회 · 이수기능 <b>${t.u.length}</b>개</p><p>${t.u.map(n=>`<span class="chip">${dot(n)} ${e(n)}</span>`).join('')||'<span class="mut">이수한 기능 없음</span>'}</p><p>${(d=>d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일')(new Date(cdate+'T00:00:00'))}</p><div class="cf">${S.logo&&S.logo.img?`<img class="clogo" src="${e(S.logo.img)}" alt="로고">`:FB}<b>제칠일안식일예수재림교회</b></div></div><p class="mut">인쇄: 상단 메뉴의 Export → PDF를 사용하면 상장만 출력돼요.</p>`:'<p class="mut">대원 옆의 상장 버튼을 누르면 상장이 만들어져요.</p>');
 }
-function pAdmin(){
+function pAdmin0(){
  const pend=S.members.filter(m=>m.status!=='ok'),ok=S.members.filter(m=>m.status==='ok');
  const D=(p,l)=>`<button class="s r" data-a="del" data-p="${p}">${armed===p?'한 번 더 누르면 삭제':(l||'삭제')}</button>`;
  return `<div class="card"><b>달란트 지급 히스토리</b><p class="mut">누가 어떤 대원에게 달란트를 지급했는지 볼 수 있어요.</p><button data-a="pg" data-p="hist">📜 히스토리 보기</button></div>
@@ -345,6 +356,7 @@ function pAdmin(){
  ${[...S.resets].sort((a,b)=>a.date<b.date?1:-1).map(r=>`<div class="row"><span style="flex:1">${e(r.date)} 초기화</span>${D('resets/'+r.id)}</div>`).join('')}`;
 }
 const A={
+ asub(d){asb=d.s;msg='';armed='';render()},
  pick(d){const i=document.getElementById('bn');if(i)i.value=d.n;const r=document.getElementById('bres');if(r)r.innerHTML=''},
  async addPatch(){const fs=$('pf')&&$('pf').files.length?[...$('pf').files]:dropped,n=v('pn');
   if(!fs.length){const ns=n.split(',').map(x=>x.trim()).filter(Boolean);if(!ns.length){msg='기능장 이름을 입력하거나 패치 이미지를 선택해 주세요.';return render()}
